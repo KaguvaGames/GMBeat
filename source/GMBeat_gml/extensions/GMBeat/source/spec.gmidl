@@ -1,0 +1,335 @@
+[gml_api]
+module GMBeat;
+
+// GMBeat: music analysis for rhythm games and visualisers. A song (WAV, FLAC, MP3, OGG Vorbis, or raw samples) becomes a beat map:
+// tempo, a beat grid with its confidence, the beats themselves, onsets in four lanes (low = kick, mid = snare, high = hats, all),
+// levels in frequency bands for visualisers, and optionally the pitch of a melody or voice. The same file gives the same map,
+// byte for byte, on every platform; a map can be saved as JSON and read back.
+//
+// Flow: beat_analyse_buffer(buffer, ..., callback) -> callback(BeatResult) a moment later, on a background thread (HTML5: in small
+// steps between frames) -> read the map while the song plays, with the song's position: beat_map_position(map, seconds).
+// For sound that is not a whole song (a microphone, a stream): beat_live_create, then beat_live_feed with each piece.
+//
+// Functions that can fail return a BeatError (Ok = 0) or, when they make something, its number (above 0) or a BeatError (below 0).
+// beat_last_error() explains the last failure. Times are seconds.
+
+[global, bind = typed_gml]
+enum BeatError : int32
+{
+    Ok = 0,
+    NoHandle = -1,           // no map, job or live analyser has that number (any more)
+    InvalidArgument = -2,    // beat_last_error says which
+    Failed = -3,             // the file could not be read: beat_last_error has why
+    NoAudio = -4,            // the map kept no samples (BeatOptions.keep_audio false, or it was read from JSON)
+    Cancelled = -5
+}
+
+[global, bind = typed_gml]
+enum BeatFormat : int32
+{
+    Int16 = 0,               // buffer_s16
+    Float32 = 1              // buffer_f32
+}
+
+// What an onset is: something that starts. Each lane listens to other frequencies
+[global, bind = typed_gml]
+enum BeatLane : int32
+{
+    Low = 0,                 // 40 to 130 Hz: kick drums, bass
+    Mid = 1,                 // 170 Hz to 2.6 kHz: snares, claps, voices, chords
+    High = 2,                // above 4 kHz: hi-hats, cymbals, shakers
+    All = 3                  // everything: notes to play in a rhythm game
+}
+
+[global, bind = typed_gml]
+enum BeatLiveEventType : int32
+{
+    Onset = 0,               // lane, strength, time
+    Beat = 1                 // count = beats since the tempo was found, value = BPM
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Structs
+// ---------------------------------------------------------------------------------------------------------------------
+
+// beat_analyse_buffer, beat_analyse_pcm. Leave out what you don't need
+[global]
+class `[[BeatOptions]]` prototype Object
+{
+    // The tempo is looked for between these, in beats a minute. Default 70 and 180. A song can be heard at half or twice its
+    // tempo: when you know the style (drum and bass 160-180, ballads 60-90), narrow the range
+    [field, type_hint = `real?`]
+    property min_bpm : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property max_bpm : gmval { get; set; }
+    // Keep the samples (22050 Hz mono, 2.6 MB a minute) for beat_map_spectrum and beat_map_pitch at any moment. Default true
+    [field, type_hint = `bool?`]
+    property keep_audio : gmval { get; set; }
+    // Work out a pitch track (singing, tuner, melody games). Default false: it takes about as long as the rest
+    [field, type_hint = `bool?`]
+    property pitch : gmval { get; set; }
+    // How many frequency bands beat_map_band has, 1 to 64. Default 16
+    [field, type_hint = `int32?`]
+    property bands : gmval { get; set; }
+    // More onsets (above 1) or fewer (below 1), 0.25 to 4. Default 1
+    [field, type_hint = `real?`]
+    property sensitivity : gmval { get; set; }
+}
+
+[global]
+class `[[BeatResult]]` prototype Object
+{
+    [field] property success : bool { get; set; }
+    [field] property error : int32 { get; set; }            // BeatError
+    [field] property message : string { get; set; }         // why it failed, "" if it worked
+    [field] property map : real { get; set; }               // the map's number, 0 if it failed
+    [field] property job : real { get; set; }               // what beat_analyse_* returned
+    [field] property seconds : real { get; set; }           // how long the analysis took
+}
+
+[global]
+class `[[BeatInfo]]` prototype Object
+{
+    [field] property duration : real { get; set; }          // seconds
+    [field] property bpm : real { get; set; }               // of the grid, 0 = no beat found
+    [field] property confidence : real { get; set; }        // 0 to 1: how sure the tempo and grid are. Below 0.3: no clear beat
+    [field] property grid_fit : real { get; set; }          // 0 to 1: part of the beats that lie on the grid (1 = steady tempo)
+    [field] property period : real { get; set; }            // seconds a beat, of the grid
+    [field] property offset : real { get; set; }            // seconds: time of the grid's first beat
+    [field] property downbeat : int32 { get; set; }         // index of the first beat that starts a bar (4/4)
+    [field] property beats : int32 { get; set; }
+    [field] property onsets : int32 { get; set; }           // in lane All
+    [field] property bands : int32 { get; set; }
+    [field] property has_audio : bool { get; set; }
+    [field] property has_pitch : bool { get; set; }
+    [field] property kind : string { get; set; }            // wav, flac, mp3, ogg, pcm
+    [field] property source_rate : int32 { get; set; }
+    [field] property source_channels : int32 { get; set; }
+    [field] property hash : string { get; set; }            // beat_map_hash
+}
+
+// beat_map_position: where a moment of the song is in the beat
+[global]
+class `[[BeatPosition]]` prototype Object
+{
+    [field] property beat : int32 { get; set; }             // the last beat at or before it, -1 before the first
+    [field] property phase : real { get; set; }             // 0 on that beat, up to 1 just before the next
+    [field] property bar_beat : int32 { get; set; }         // 0 to 3: which beat of the bar (0 = the downbeat)
+    [field] property previous : real { get; set; }          // seconds of that beat
+    [field] property next : real { get; set; }              // seconds of the next one
+    [field] property bpm : real { get; set; }               // the tempo here (it can drift a little), 0 = none
+}
+
+[global]
+class `[[BeatPitch]]` prototype Object
+{
+    [field] property hz : real { get; set; }                // 0 = no pitch (silence, noise, chords)
+    [field] property midi : real { get; set; }              // with its fraction: 69 = A4 = 440 Hz
+    [field] property cents : real { get; set; }             // -50 to 50 from the nearest note
+    [field] property note : string { get; set; }            // "A4", "C#5"; "" = no pitch
+    [field] property confidence : real { get; set; }        // 0 to 1
+}
+
+// beat_live_create. Leave out what you don't need
+[global]
+class `[[BeatLiveOptions]]` prototype Object
+{
+    // Default 70 and 180
+    [field, type_hint = `real?`]
+    property min_bpm : gmval { get; set; }
+    [field, type_hint = `real?`]
+    property max_bpm : gmval { get; set; }
+    // 1 to 64. Default 16
+    [field, type_hint = `int32?`]
+    property bands : gmval { get; set; }
+    // 0.25 to 4. Default 1
+    [field, type_hint = `real?`]
+    property sensitivity : gmval { get; set; }
+}
+
+[global]
+class `[[BeatLiveEvent]]` prototype Object
+{
+    [field, type_hint = `BeatLiveEventType`]
+    property type : gmval { get; set; }
+    [field] property lane : int32 { get; set; }             // BeatLane, for Onset
+    [field] property strength : real { get; set; }          // 0 to 1
+    [field] property time : real { get; set; }              // seconds of sound fed since the start, when it happened
+    [field] property count : int32 { get; set; }
+    [field] property value : real { get; set; }
+    [field] property live : real { get; set; }              // which live analyser
+}
+
+[global]
+class `[[BeatLiveState]]` prototype Object
+{
+    [field] property time : real { get; set; }              // seconds fed
+    [field] property bpm : real { get; set; }               // 0 until it hears a beat (about 6 seconds)
+    [field] property confidence : real { get; set; }        // 0 to 1
+    [field] property beats : int32 { get; set; }            // since the tempo was found
+    [field] property phase : real { get; set; }             // 0 on a beat, up to 1 before the next
+    [field] property onsets : int32 { get; set; }           // in lane All, since the start
+    [field] property level : real { get; set; }             // loudness now, 0 (-60 dB) to 1 (0 dB)
+    [field] property last_onset : real { get; set; }        // seconds, -1 = none yet
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// General
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function beat_get_version() : string;
+
+// Why the last call failed, "" if it worked
+[global, bind = typed_gml]
+function beat_last_error() : string;
+
+// Stops the analyses that run and frees everything. Runs by itself at the end of the game
+[global, finish_fn, bind = typed_gml]
+function beat_shutdown() : unit;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Analysing a song
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A whole sound file in a buffer (buffer_load): WAV, FLAC, MP3 or OGG Vorbis. offset and size in bytes, default the whole buffer;
+// the buffer can be deleted right after the call. Returns a job number (above 0), or a BeatError. callback(BeatResult) once,
+// with the map's number. A 3-minute song takes about a second on a phone, a few on HTML5 (where it runs between frames)
+[global, bind = typed_gml]
+function beat_analyse_buffer([type_hint = buffer] buffer : gmval, [type_hint = `real?`] offset : gmval, [type_hint = `real?`] size : gmval, [type_hint = `BeatOptions?`] options : gmval, [type_hint = `func?`] callback : gmval) : real;
+
+// Samples the game has (made, recorded, decoded elsewhere): frames of interleaved channels at offset (bytes). format: a BeatFormat
+[global, bind = typed_gml]
+function beat_analyse_pcm([type_hint = buffer] buffer : gmval, offset : real, frames : real, rate : int32, channels : int32, format : int32, [type_hint = `BeatOptions?`] options : gmval, [type_hint = `func?`] callback : gmval) : real;
+
+// 0 to 1; -1 when the job is over (its callback came or comes this frame), or unknown
+[global, bind = typed_gml]
+function beat_job_progress(job : real) : real;
+
+// The callback comes with BeatError.Cancelled
+[global, bind = typed_gml]
+function beat_job_cancel(job : real) : int32;
+
+// How many analyses wait or run
+[global, bind = typed_gml]
+function beat_job_count() : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Beat maps
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml]
+function beat_map_exists(map : real) : bool;
+
+[global, bind = typed_gml]
+function beat_map_destroy(map : real) : int32;
+
+[global, bind = typed_gml]
+function beat_map_count() : int32;
+
+// A BeatInfo, or undefined
+[global, bind = typed_gml, type_hint = `BeatInfo?`]
+function beat_map_info(map : real) : gmval;
+
+[global, bind = typed_gml]
+function beat_map_beat_count(map : real) : int32;
+
+// Seconds of beat index (0 to beat_map_beat_count - 1), -1 if there is none
+[global, bind = typed_gml]
+function beat_map_beat_time(map : real, index : int32) : real;
+
+// The beat with its fraction at that time: 3.5 = half way from beat 3 to beat 4. Before the first beat it is below 0, counted
+// back with the grid
+[global, bind = typed_gml]
+function beat_map_beat_at(map : real, time : real) : real;
+
+// A BeatPosition, or undefined
+[global, bind = typed_gml, type_hint = `BeatPosition?`]
+function beat_map_position(map : real, time : real) : gmval;
+
+// Onsets of one lane, in order of time
+[global, bind = typed_gml]
+function beat_map_onset_count(map : real, lane : int32) : int32;
+
+[global, bind = typed_gml]
+function beat_map_onset_time(map : real, lane : int32, index : int32) : real;
+
+// 0 to 1
+[global, bind = typed_gml]
+function beat_map_onset_strength(map : real, lane : int32, index : int32) : real;
+
+// The index of the first onset at or after time, beat_map_onset_count if none
+[global, bind = typed_gml]
+function beat_map_onset_next(map : real, lane : int32, time : real) : int32;
+
+// How loud the song is there, 0 to 1 (against its loudest moment, over 60 dB)
+[global, bind = typed_gml]
+function beat_map_level(map : real, time : real) : real;
+
+// One frequency band (0 = lowest; BeatOptions.bands, 40 Hz to 11 kHz) there, 0 to 1
+[global, bind = typed_gml]
+function beat_map_band(map : real, band : int32, time : real) : real;
+
+// All bands there, as buffer_f32 into buffer at offset (bytes). Returns how many, or a BeatError
+[global, bind = typed_gml]
+function beat_map_bands(map : real, time : real, [type_hint = buffer] buffer : gmval, [type_hint = `real?`] offset : gmval) : int32;
+
+// A spectrum of that moment from the kept samples: bins values 0 to 1 (-80 dB to 0 dB), log spaced 30 Hz to 11 kHz, as
+// buffer_f32. bins 1 to 512. Returns bins, or a BeatError (NoAudio without keep_audio)
+[global, bind = typed_gml]
+function beat_map_spectrum(map : real, time : real, bins : int32, [type_hint = buffer] buffer : gmval, [type_hint = `real?`] offset : gmval) : int32;
+
+// The pitch at that time: from the pitch track (BeatOptions.pitch), else from the kept samples. A BeatPitch, or undefined
+[global, bind = typed_gml, type_hint = `BeatPitch?`]
+function beat_map_pitch(map : real, time : real) : gmval;
+
+// The map as text for a save file or a level editor. levels: also the band levels (about 30 KB a minute more). "" on error
+[global, bind = typed_gml]
+function beat_map_to_json(map : real, [type_hint = `bool?`] levels : gmval) : string;
+
+// A map from beat_map_to_json. Returns its number, or a BeatError. It has no samples: no beat_map_spectrum
+[global, bind = typed_gml]
+function beat_map_from_json(text : string) : real;
+
+// 16 hex digits that are the same for the same map: compare platforms, or check that a saved map belongs to a song
+[global, bind = typed_gml]
+function beat_map_hash(map : real) : string;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Live: sound as it comes
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Samples will come at this rate (8000 to 192000), channels 1 to 8, format a BeatFormat. callback(BeatLiveEvent) for each onset
+// and beat. Returns its number, or a BeatError
+[global, bind = typed_gml]
+function beat_live_create(rate : int32, channels : int32, format : int32, [type_hint = `BeatLiveOptions?`] options : gmval, [type_hint = `func?`] callback : gmval) : real;
+
+// The next frames, offset in bytes. Returns how many onsets (lane All) they had, or a BeatError
+[global, bind = typed_gml]
+function beat_live_feed(live : real, [type_hint = buffer] buffer : gmval, offset : real, frames : real) : int32;
+
+// A BeatLiveState, or undefined
+[global, bind = typed_gml, type_hint = `BeatLiveState?`]
+function beat_live_state(live : real) : gmval;
+
+// One band now, 0 to 1 (against the loudest band of the last seconds)
+[global, bind = typed_gml]
+function beat_live_band(live : real, band : int32) : real;
+
+// All bands now, as buffer_f32. Returns how many, or a BeatError
+[global, bind = typed_gml]
+function beat_live_bands(live : real, [type_hint = buffer] buffer : gmval, [type_hint = `real?`] offset : gmval) : int32;
+
+// As beat_map_spectrum, of the last 93 ms
+[global, bind = typed_gml]
+function beat_live_spectrum(live : real, bins : int32, [type_hint = buffer] buffer : gmval, [type_hint = `real?`] offset : gmval) : int32;
+
+// The pitch of the last 70 ms: a tuner. A BeatPitch, or undefined
+[global, bind = typed_gml, type_hint = `BeatPitch?`]
+function beat_live_pitch(live : real) : gmval;
+
+[global, bind = typed_gml]
+function beat_live_reset(live : real) : int32;
+
+[global, bind = typed_gml]
+function beat_live_destroy(live : real) : int32;

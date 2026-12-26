@@ -1,0 +1,10 @@
+# build trees
+**/source/out/
+**/source/build/
+output/
+# binaries built by CMake into the extension folder
+source/GMBeat_gml/extensions/GMBeat/*.pdb
+source/GMBeat_gml/extensions/GMBeat/*.lib
+source/GMBeat_gml/extensions/GMBeat/*.exp
+.DS_Store
+_work/

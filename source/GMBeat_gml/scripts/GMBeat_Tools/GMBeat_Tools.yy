@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMBeat_Tools",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMBeat_Tools",
+  "parent":{"name":"GMBeat","path":"folders/GMBeat.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}
