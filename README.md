@@ -4,6 +4,8 @@ Music analysis for rhythm games and visualisers, for GameMaker 2024.14. A song b
 with how sure it is, the beats, the onsets in four lanes (kick, snare, hats, all), loudness in frequency bands, and the pitch of a
 melody if you want it. Functions start with **`beat_`**.
 
+![The demo plays a song and shows its bands, beats and tempo](docs/pictures/song.png)
+
 | What | What the game gets |
 |---|---|
 | **Beat map of a song** | BPM, confidence, beats, bars (downbeat), onsets per lane with their strength. Saved and read back as JSON |
