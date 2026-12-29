@@ -176,12 +176,12 @@ The demo tests itself with `GMBEAT_AUTOTEST=1`, `-autotest` or `?autotest=1`. It
 
 ## Support
 
-GMBeat is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMBeat is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licence
 
-GMBeat: free to use, also in games you sell. Your game's credits must say "Uses GMBeat by Kaguva Games". See [LICENSE](LICENSE).
+GMBeat: free to use, also in games you sell. Your game's credits must say "Uses GMBeat by Kaguva". See [LICENSE](LICENSE).
 
 GMBeat contains [KISS FFT](https://github.com/mborgerding/kissfft) (BSD 3-Clause), [miniaudio](https://miniaud.io) (public domain
 or MIT-0) and [stb_vorbis](https://github.com/nothings/stb) (public domain or MIT). The demo's songs are CC0 from OpenGameArt:
