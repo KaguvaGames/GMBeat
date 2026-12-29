@@ -1,5 +1,6 @@
 /// @desc The demo, or the autotest's progress
-if (player != undefined) player.draw();
+if (film != undefined) film.draw();
+else if (player != undefined) player.draw();
 else
 {
     demo_box(0, 0, DEMO_W, DEMO_H, DEMO_BACK);

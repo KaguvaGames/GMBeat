@@ -1,6 +1,6 @@
-// The demo: a song plays, its beat map drives a visualiser. Bands and a spectrum move with the music, a ring pulses on every
+// The demo: a song plays and its beat map drives two pages (TAB changes them): the night drive of scr_bt_road, and a visualiser. Bands and a spectrum move with the music, a ring pulses on every
 // beat and flashes on every bar, and the onsets of three lanes come down to a line as the notes of a rhythm game would.
-// Keys: SPACE pause, 1 2 3 another song. The autotest is in scr_bt_tests.
+// Keys: SPACE pause, 1 2 3 another song, TAB the other page. The autotest is in scr_bt_tests.
 
 #macro DEMO_W 1280
 #macro DEMO_H 720
@@ -17,7 +17,9 @@
 
 function demo_text(_x, _y, _text, _color = DEMO_TEXT, _scale = 1.5, _align = fa_left)
 {
-    draw_set_font(-1);
+    draw_set_font(fnt_bt);
+    _scale *= 0.62;
+    _y -= 2;
     draw_set_halign(_align);
     draw_text_transformed_color(_x, _y, _text, _scale, _scale, 0, _color, _color, _color, _color, 1);
     draw_set_halign(fa_left);
@@ -58,6 +60,8 @@ function DemoPlayer(_index, _silent) constructor
     paused = false;
     pulse = undefined;
     flash = 0;
+    road = undefined;
+    show_road = global.bt_road;
     bars = array_create(64, 0);
     spec = buffer_create(64 * 4, buffer_fixed, 4);
     spectrum = array_create(64, 0);
@@ -89,11 +93,18 @@ function DemoPlayer(_index, _silent) constructor
             paused = !paused;
             if (voice >= 0) { if (paused) audio_pause_sound(voice); else audio_resume_sound(voice); }
         }
+        if (keyboard_check_pressed(vk_tab) || (device_mouse_check_button_pressed(0, mb_left) && device_mouse_x_to_gui(0) > DEMO_W * 0.75)) show_road = !show_road;
+        global.bt_road = show_road;
         if (!paused) clock += _dt;
         var _info = beat_map_info(map);
         if (clock > _info.duration) clock = 0;
         var _t = time();
         pulse.update(_t);
+        if (show_road)
+        {
+            if (road == undefined) road = new RoadDrive(map);
+            road.step(_t, paused ? 0 : _dt);
+        }
         flash = pulse.bar ? 1 : max(0, flash - _dt * 3);
         // bands: quick up, slow down
         var _n = _info.bands;
@@ -107,9 +118,10 @@ function DemoPlayer(_index, _silent) constructor
     };
     static draw = function()
     {
+        if (show_road && road != undefined) { road.draw(song.name, "1 2 3: songs     SPACE: pause     TAB: the numbers"); return; }
         demo_box(0, 0, DEMO_W, DEMO_H, DEMO_BACK);
         demo_text(40, 24, "GMBeat " + beat_get_version(), DEMO_HOT, 2);
-        demo_text(40, 60, song.name + "   (1 2 3: songs, SPACE: pause)", DEMO_SOFT);
+        demo_text(40, 60, song.name + "   (1 2 3: songs, SPACE: pause, TAB: the night drive)", DEMO_SOFT);
         if (map <= 0 || pulse == undefined) // the map can come between Step and Draw: Step makes the pulse
         {
             var _p = beat_job_progress(job);
@@ -168,6 +180,7 @@ function DemoPlayer(_index, _silent) constructor
     {
         if (voice >= 0) audio_stop_sound(voice);
         if (stream >= 0) audio_destroy_stream(stream);
+        if (road != undefined) road.destroy();
         if (job > 0) beat_job_cancel(job);
         if (map > 0) beat_map_destroy(map);
         buffer_delete(spec);

@@ -10,8 +10,13 @@ page_h = 0;
 autotest = DEMO_AUTOTEST || (os_browser == browser_not_a_browser && environment_get_variable("GMBEAT_AUTOTEST") != "");
 for (var _i = 0; _i <= parameter_count(); _i++) if (string_pos("autotest", parameter_string(_i)) > 0) autotest = true;
 if (autotest) audio_master_gain(0);
+global.bt_road = !autotest;      // the page the demo starts with
+var _film = os_browser == browser_not_a_browser ? environment_get_variable("GMBEAT_SHOW") : "";
+global.bt_show = _film != "";
+film = undefined;
+if (global.bt_show) { audio_master_gain(0); film = new RoadFilm(_film); }
 song = 0;
-player = autotest ? undefined : new DemoPlayer(song, false);
+player = autotest || global.bt_show ? undefined : new DemoPlayer(song, false);
 frames = 0;
 shot = "";
 finished = false;

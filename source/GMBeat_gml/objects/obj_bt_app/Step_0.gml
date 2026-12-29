@@ -7,6 +7,7 @@ if (os_browser != browser_not_a_browser && (page_w != browser_width || page_h !=
     window_set_size(floor(DEMO_W * _scale), floor(DEMO_H * _scale));
     window_center();
 }
+if (film != undefined) exit;
 var _dt = min(delta_time / 1000000, 0.1);
 if (!autotest)
 {
@@ -29,7 +30,9 @@ player.step(_dt);
 if (player.map <= 0 && frames < 1800) exit;
 if (frames < 420) exit; // 7 s: the first notes are in the lanes
 if (frames == 420 || player.map <= 0) shot = "demo";
-if (frames < (os_browser == browser_not_a_browser ? 425 : 510)) exit;
+if (frames == 450) player.show_road = true;
+if (frames == 560) shot = "road";
+if (frames < (os_browser == browser_not_a_browser ? 565 : 650)) exit;
 var _t = global.bt;
 var _result = _t.failed == 0 && _t.passed > 100 ? "PASS" : "FAIL";
 var _text = "";

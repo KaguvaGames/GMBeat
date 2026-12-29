@@ -4,7 +4,7 @@ Music analysis for rhythm games and visualisers, for GameMaker 2024.14. A song b
 with how sure it is, the beats, the onsets in four lanes (kick, snare, hats, all), loudness in frequency bands, and the pitch of a
 melody if you want it. Functions start with **`beat_`**.
 
-![The demo plays a song and shows its bands, beats and tempo](docs/pictures/song.png)
+![Night drive, the demo's first page: every note of the song comes down the road and reaches the car in the moment it sounds](docs/pictures/drive.jpg)
 
 | What | What the game gets |
 |---|---|
@@ -118,7 +118,12 @@ visualiser frame. On the desktops: Windows (Intel i7-7700HQ) 56 µs against 24,6
 
 ## The demo
 
-`source/GMBeat_gml`: a visualiser of three songs with 16 band bars, a spectrum line, a ring that pulses on the beat and flashes on
+`source/GMBeat_gml` starts with **Night drive**: GMBeat reads the song, and its notes come down the road and reach the car in the
+moment they sound. The city moves with the bands.
+
+![The visualiser: bands, beats and tempo](docs/pictures/song.png)
+
+The second page is a visualiser of three songs with 16 band bars, a spectrum line, a ring that pulses on the beat and flashes on
 every bar, and the onsets of three lanes coming down to a line as the notes of a rhythm game. Keys 1, 2 and 3 switch songs, SPACE
 pauses. The MP3 song plays silently on a clock (GameMaker can't play MP3 itself); the OGG songs play through `audio_create_stream`.
 
