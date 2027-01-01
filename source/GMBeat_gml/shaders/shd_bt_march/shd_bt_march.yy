@@ -1,0 +1,9 @@
+{
+  "$GMShader":"",
+  "%Name":"shd_bt_march",
+  "name":"shd_bt_march",
+  "parent":{"name":"Scripts","path":"folders/Demo/Scripts.yy",},
+  "resourceType":"GMShader",
+  "resourceVersion":"2.0",
+  "type":1,
+}

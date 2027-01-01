@@ -10,13 +10,23 @@ page_h = 0;
 autotest = DEMO_AUTOTEST || (os_browser == browser_not_a_browser && environment_get_variable("GMBEAT_AUTOTEST") != "");
 for (var _i = 0; _i <= parameter_count(); _i++) if (string_pos("autotest", parameter_string(_i)) > 0) autotest = true;
 if (autotest) audio_master_gain(0);
-global.bt_road = !autotest;      // the page the demo starts with
+// the film: GMBEAT_SHOW=<take>, see scr_bt_film
 var _film = os_browser == browser_not_a_browser ? environment_get_variable("GMBEAT_SHOW") : "";
-global.bt_show = _film != "";
 film = undefined;
-if (global.bt_show) { audio_master_gain(0); film = new RoadFilm(_film); }
-song = 0;
-player = autotest || global.bt_show ? undefined : new DemoPlayer(song, false);
+/// Another page, or the same page with another song
+open_page = function(_page, _song)
+{
+    if (player != undefined) player.clean();
+    page = _page;
+    song = _song;
+    player = new DemoPlayer(song, false, false, demo_pages()[page].id);
+};
+page = 0;                       // the demo starts on its first page
+menu = false;
+song = demo_pages()[page].song;
+player = undefined;
+if (_film != "") { audio_master_gain(0); film = new BeatFilm(_film); }
+else if (!autotest) player = new DemoPlayer(song, false, false, demo_pages()[page].id);
 frames = 0;
 shot = "";
 finished = false;

@@ -11,28 +11,31 @@ if (film != undefined) exit;
 var _dt = min(delta_time / 1000000, 0.1);
 if (!autotest)
 {
-    for (var _k = 0; _k < 3; _k++) if (keyboard_check_pressed(ord(string(_k + 1))) && _k != song)
+    var _x = device_mouse_x_to_gui(0), _y = device_mouse_y_to_gui(0);
+    if (!menu && (keyboard_check_pressed(ord("M")) || keyboard_check_pressed(vk_escape) || (device_mouse_check_button_pressed(0, mb_left) && _x < 160 && _y < 84)))
     {
+        menu = true;            // the song stops; a page starts its own
         player.clean();
-        song = _k;
-        player = new DemoPlayer(song, false);
+        player = undefined;
     }
+    if (menu) exit;
+    for (var _k = 0; _k < array_length(demo_songs()); _k++) if (keyboard_check_pressed(ord(string(_k + 1))) && _k != song) open_page(page, _k);
+    if (keyboard_check_pressed(vk_tab)) { var _next = (page + 1) mod array_length(demo_pages()); open_page(_next, demo_pages()[_next].song); }
     player.step(_dt);
     exit;
 }
-if (finished) { if (player != undefined) player.step(_dt); exit; }
+if (finished) exit;
 frames++;
 if (frames < 20) exit; // let the window appear (browsers: the module start)
 if (!global.bt.done) { bt_step(); exit; }
-// the tests are over: the demo, silent, for a picture
+// the tests are over: the pages of the demo, silent, for pictures and a few checks
 if (player == undefined) { player = new DemoPlayer(0, true); frames = 0; exit; }
 player.step(_dt);
-if (player.map <= 0 && frames < 1800) exit;
+if (player.map <= 0 && player.error == "" && frames < 1800) exit;
 if (frames < 420) exit; // 7 s: the first notes are in the lanes
-if (frames == 420 || player.map <= 0) shot = "demo";
-if (frames == 450) player.show_road = true;
-if (frames == 560) shot = "road";
-if (frames < (os_browser == browser_not_a_browser ? 565 : 650)) exit;
+if (frames == 420) { shot = "demo"; exit; }
+if (frames < 430) exit;
+if (!bt_pages(self, _dt)) exit;
 var _t = global.bt;
 var _result = _t.failed == 0 && _t.passed > 100 ? "PASS" : "FAIL";
 var _text = "";

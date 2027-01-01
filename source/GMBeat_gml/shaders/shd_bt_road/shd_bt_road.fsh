@@ -10,6 +10,7 @@ uniform vec4 u_band[4];  // 16 bands
 uniform vec4 u_note[24]; // x, z, strength (0 = none), lane
 uniform vec4 u_car;      // x, z, lean, 0
 uniform vec4 u_hit;      // x, z, age 0..1, lane
+uniform vec4 u_tone;     // turns the colours of the whole picture: 0 as they are, 1 a third of the way round (0, 0, 0 after it)
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float bend(float z) { return 7.0 * sin(z * 0.011) + 2.2 * sin(z * 0.027); }
@@ -296,6 +297,7 @@ void main()
 
     c += lights(o, dw, dist);
     c += vec3(0.35, 0.1, 0.3) * u_beat.y * 0.16;
+    c = mix(c, c.bgr * vec3(0.55, 0.95, 1.05) + c.g * vec3(0.10, 0.25, 0.0), u_tone.x);
     vec2 q = v_uv - 0.5;
     c *= 1.0 - dot(q, q) * 0.75;
     c = c / (1.0 + max(c.r, max(c.g, c.b)) * 0.28);

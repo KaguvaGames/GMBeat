@@ -118,14 +118,24 @@ visualiser frame. On the desktops: Windows (Intel i7-7700HQ) 56 µs against 24,6
 
 ## The demo
 
-`source/GMBeat_gml` starts with **Night drive**: GMBeat reads the song, and its notes come down the road and reach the car in the
-moment they sound. The city moves with the bands.
+`source/GMBeat_gml` has five pages, each driven by nothing but a beat map. It starts with **Night drive**.
+
+![Four of the demo's pages: the night drive, the ball, the trolls and the dance](docs/pictures/pages.jpg)
+
+| Page | What the song does |
+|---|---|
+| **Night drive** | its notes come down the road and reach the car in the moment they sound; the city moves with the bands |
+| **The ball** | every note is a tile in the sea, high when the loud bands are high. The ball is thrown so that it lands in the moment of the note |
+| **The trolls** | one step on every beat, one step of their king on every bar, also while the piece gets faster |
+| **The dance** | a hall of robots lands on every beat, the wall shows the 16 bands, the floor the notes |
+| **The numbers** | bands, a spectrum line, a ring that pulses on the beat and flashes on every bar, and the onsets of three lanes |
+
+M, ESC or the Menu button opens the menu, TAB the next page, 1 to 6 change the song, SPACE pauses. ENTER or a touch plays along: it says how
+well you met the beat (on the road and with the ball: the note). The MP3 song plays silently on a clock (GameMaker can't play MP3 itself); the
+OGG songs play through `audio_create_stream`. The first four pages are ray-marched shaders and take as many pixels as the graphics card draws fast
+enough.
 
 ![The visualiser: bands, beats and tempo](docs/pictures/song.png)
-
-The second page is a visualiser of three songs with 16 band bars, a spectrum line, a ring that pulses on the beat and flashes on
-every bar, and the onsets of three lanes coming down to a line as the notes of a rhythm game. Keys 1, 2 and 3 switch songs, SPACE
-pauses. The MP3 song plays silently on a clock (GameMaker can't play MP3 itself); the OGG songs play through `audio_create_stream`.
 
 ## Tested
 
@@ -134,12 +144,15 @@ three real songs (OGG and MP3), drums and tones made in GML, two analyses at onc
 analyser, the JSON round trip and the pitch. **Nothing plays out loud**: the game's sound is muted and only buffers are analysed.
 Every platform must give the five beat maps the same hash.
 
+The pages The ball, The trolls and The dance came on 2027-01-01. With their checks the autotest has 126 checks, and it ran on
+Windows, macOS, Linux and HTML5 on 2027-01-01. The Android and iOS rows are older runs (2026-12-26), before these pages.
+
 | | Autotest | Same 5 maps |
 |---|---|---|
-| Windows x64 | 118 of 118 | yes |
-| macOS (Apple M1) | 118 of 118 | yes |
-| Linux x64 (Ubuntu VM) | 118 of 118 | yes |
-| HTML5 (headless Edge) | 118 of 118 | yes |
+| Windows x64 | 126 of 126 | yes |
+| macOS (Apple M1) | 126 of 126 | yes |
+| Linux x64 (Ubuntu VM) | 126 of 126 | yes |
+| HTML5 (headless Edge) | 126 of 126 | yes |
 | Android (emulator, Android 15) | 118 of 118 | yes |
 | iOS (simulator) | 118 of 118 | yes |
 | **Pixel 9** (real phone) | 118 of 118 | yes |
@@ -185,4 +198,5 @@ GMBeat: free to use, also in games you sell. Your game's credits must say "Uses 
 
 GMBeat contains [KISS FFT](https://github.com/mborgerding/kissfft) (BSD 3-Clause), [miniaudio](https://miniaud.io) (public domain
 or MIT-0) and [stb_vorbis](https://github.com/nothings/stb) (public domain or MIT). The demo's songs are CC0 from OpenGameArt:
-Sherwood and Zeal Soul by zesona, and Friends, 2018 by Komiku. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Sherwood and Zeal Soul by zesona, and Friends, 2018 by Komiku. The Turkish March (Mozart), In the Hall of the Mountain King (Grieg) and the
+Maple Leaf Rag (Joplin) are in the public domain and were played for this demo by GMFluidSynth. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

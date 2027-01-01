@@ -1,6 +1,17 @@
 /// @desc The demo, or the autotest's progress
 if (film != undefined) film.draw();
-else if (player != undefined) player.draw();
+else if (menu)
+{
+    var _got = demo_menu();
+    if (_got >= 0) { open_page(_got, demo_pages()[_got].song); menu = false; }
+}
+else if (player != undefined)
+{
+    player.draw();
+    // back to the menu, by touch too
+    demo_box(24, 22, 126, 52, DEMO_PANEL, 0.85);
+    road_text(87, 34, "Menu", DEMO_TEXT, 0.9, fa_center);
+}
 else
 {
     demo_box(0, 0, DEMO_W, DEMO_H, DEMO_BACK);

@@ -148,7 +148,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## Test and demo songs (CC0)
 
-In `source/GMBeat_gml/datafiles/gmbeat_songs`, unchanged except the file names. All three are CC0 1.0 (public domain
+In `source/GMBeat_gml/datafiles/gmbeat_songs`, unchanged except the file names. These three are CC0 1.0 (public domain
 dedication, <https://creativecommons.org/publicdomain/zero/1.0/>) on OpenGameArt.org; no credit is required, it is given here
 anyway.
 
@@ -157,5 +157,14 @@ anyway.
 | `sherwood.ogg` | Sherwood, by zesona | <https://opengameart.org/sites/default/files/sherwood_0.ogg> |
 | `zeal_soul.ogg` | Zeal Soul, by zesona | <https://opengameart.org/content/zeal-soul> |
 | `komiku_friends.mp3` | Friends, 2018 (Tale on the Late), by Komiku / Loyalty Freak Music | <https://opengameart.org/sites/default/files/Komiku%20-%20Tale%20on%20the%20Late%20-%2004%20Friends%2C%202018_0.mp3> |
+
+Three more pieces are so old that they belong to everybody. They were played for this demo by our own GMFluidSynth from MIDI files, with the
+instruments of MuseScore General 0.2 (MIT License: FluidR3 by Frank Wen, copyright 2000-02; mono conversion by Michael Cowgill, 2014-17; adaptation by S. Christian Collins, 2018-19), and saved as OGG:
+
+| File | Piece | The MIDI file |
+|---|---|---|
+| `turkish_march.ogg` | Wolfgang Amadeus Mozart, Rondo alla Turca (the first 84 s) | typeset by Rune Zedeler and Chris Sawer, Mutopia Project, public domain |
+| `maple_leaf.ogg` | Scott Joplin, Maple Leaf Rag (the first 84 s) | typeset by Chris Sawer, Mutopia Project, public domain |
+| `mountain_king.ogg` | Edvard Grieg, In the Hall of the Mountain King | our own arrangement |
 
 `source/GMBeat_gml/datafiles/gmbeat_test` holds drum tracks made by `tools/make_test_tracks.py`: GMBeat's own, under its licence.

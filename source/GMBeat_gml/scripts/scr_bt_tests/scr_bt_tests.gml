@@ -460,3 +460,63 @@ function bt_end()
     bt_ok(beat_map_count() == 0, $"maps left: {beat_map_count()}");
     bt_ok(beat_job_count() == 0, "jobs left");
 }
+
+// ------------------------------------------------------------------------------------------------ the demo's pages
+
+/// Call every frame after the tests: opens each page of the demo silently, checks that it follows the song, and asks for its picture.
+/// Returns true when all are done
+function bt_pages(_app, _dt)
+{
+    static page = -1;
+    static count = 0;
+    var _pages = demo_pages();
+    if (page < 0 || count > 50)
+    {
+        page++;
+        count = 0;
+        if (page == array_length(_pages) - 1) { _app.menu = true; return false; }   // the last one, the numbers, had its picture before: now the menu's
+        if (page >= array_length(_pages)) return true;
+        _app.player.clean();
+        _app.player = new DemoPlayer(_pages[page].song, true, false, _pages[page].id);
+        return false;
+    }
+    if (_app.menu) { count++; if (count == 20) _app.shot = "menu"; return false; }
+    var _p = _app.player, _id = _pages[page].id;
+    if (_p.map <= 0)
+    {
+        if (_p.error != "") { bt_ok(false, $"page {_id}: {_p.error}"); count = 100; }
+        return false;
+    }
+    count++;
+    if (count == 2) _p.clock = 12;
+    if (count == 45) _app.shot = _id;
+    if (count != 40) return false;
+    var _s = _p.scene, _map = _p.map, _worst = 0;
+    bt_ok(_s != undefined && abs(_s.seconds - _p.clock) < 0.2, $"page {_id} follows the song");
+    if (_id == "bounce")
+    {
+        // the ball (radius 0.3) lies on the tile in the moment of its note
+        var _n = array_length(_s.tiles), _between = 0;
+        for (var _i = 0; _i < _n - 1; _i++)
+        {
+            var _a = _s.tiles[_i], _b = _s.ball_at(_a.time), _m = (_a.time + _s.tiles[_i + 1].time) / 2;
+            _worst = max(_worst, abs(_b[1] - 0.3 - _a.top), abs(_b[0] - _a.x));
+            if (_s.ball_at(_m)[1] - 0.3 > (_a.top + _s.tiles[_i + 1].top) / 2) _between++;
+        }
+        bt_ok(_n > 200 && _worst < 0.001, $"the ball is on the tile at every one of {_n} notes, off by {_worst}");
+        bt_ok(_between == _n - 1, "and in the air between them");
+    }
+    if (_id == "march")
+    {
+        // the song gets faster from 112 to 138 beats a minute: the steps must go with it
+        var _first = beat_map_beat_time(_map, 20) - beat_map_beat_time(_map, 10), _late = beat_map_beat_time(_map, 140) - beat_map_beat_time(_map, 130);
+        bt_ok(_late < _first * 0.9, $"the beats follow a song that gets faster: {600 / _first} to {600 / _late} a minute");
+        for (var _i = 1; _i < 100; _i++)
+        {
+            _s.step(beat_map_beat_time(_map, _i) + 0.002, 0);
+            if (_s.beat != _i || _s.step_part > 0.01) _worst++;
+        }
+        bt_ok(_worst == 0, $"a step ends on every beat ({_worst} do not)");
+    }
+    return false;
+}

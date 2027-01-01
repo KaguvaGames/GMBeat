@@ -44,6 +44,13 @@ function RoadDrive(_map) constructor
     seconds = 0;
     last = 0;
     u_note = array_create(ROAD_NOTES * 4, 0);
+    aspect = 16 / 9;
+    tone = 0;                       // 1: the other colours
+    cam_side = 0;                   // the camera, beside its usual place: metres to the side, up and back, and how far it turns
+    cam_up = 0;
+    cam_back = 0;
+    cam_turn = 0;
+    fixed_view = undefined;         // the film's camera: a function(road, seconds)
 
     // The notes of the road: of the three lanes, without the weakest and without two at the same moment
     notes = [];
@@ -118,18 +125,20 @@ function RoadDrive(_map) constructor
         }
         var _side = _dt > 0 ? clamp((x - _was) / _dt / 14, -1, 1) : 0;
         lean = lerp(lean, _side * 0.3, 1 - exp(-_dt * 12));
+        if (fixed_view != undefined) fixed_view(self, _t);
     };
 
     static bend = function(_z) { return 7 * sin(_z * 0.011) + 2.2 * sin(_z * 0.027); };    // as in the shader
 
-    static draw_canvas = function(_pixels, _aspect = 16 / 9)
+    static draw_canvas = function(_pixels, _strips = 1)     // in strips: see BeatScene
     {
+        var _aspect = aspect;
         var _ph = max(8, round(_pixels / _aspect));
         if (surface_exists(canvas) && (surface_get_width(canvas) != _pixels || surface_get_height(canvas) != _ph)) surface_free(canvas);
         if (!surface_exists(canvas)) canvas = surface_create(_pixels, _ph);
         var _s = shd_bt_road;
         var _set = function(_name, _a, _b, _c, _d) { shader_set_uniform_f(shader_get_uniform(shd_bt_road, _name), _a, _b, _c, _d); };
-        var _z = seconds * ROAD_SPEED, _eye = _z - 6.4;
+        var _z = seconds * ROAD_SPEED, _eye = _z - 6.4 - cam_back;
         var _heading = arctan2(bend(_z + 16) - bend(_eye), _z + 16 - _eye);
         // the notes near the car: the ones behind it are gone
         var _n = array_length(notes), _k = 0;
@@ -150,69 +159,42 @@ function RoadDrive(_map) constructor
             _dz = 60 / _pos.bpm * ROAD_SPEED;
             _bar = _pos.bar_beat;
         }
-        surface_set_target(canvas);
-        shader_set(_s);
-        _set("u_view", _aspect, _heading, -lean * 0.14, _aspect > 1.2 ? 1.75 : 1.5);
-        shader_set_uniform_f(shader_get_uniform(_s, "u_eye"), bend(_eye) + x * 0.55, 2.35 + 0.03 * pulse, _eye);
-        _set("u_beat", pulse, flash, level, seconds);
-        _set("u_grid", _z0, _dz, _bar, 0);
-        shader_set_uniform_f_array(shader_get_uniform(_s, "u_band"), bands);
-        shader_set_uniform_f_array(shader_get_uniform(_s, "u_note"), u_note);
-        _set("u_car", x, _z, -lean - _heading * 0.6, 0);
-        _set("u_hit", hit.x, _z + 0.4, hit.age, hit.lane);
-        gpu_set_blendenable(false);
-        draw_primitive_begin_texture(pr_trianglestrip, -1);
-        draw_vertex_texture(0, 0, 0, 0);
-        draw_vertex_texture(_pixels, 0, 1, 0);
-        draw_vertex_texture(0, _ph, 0, 1);
-        draw_vertex_texture(_pixels, _ph, 1, 1);
-        draw_primitive_end();
-        gpu_set_blendenable(true);
-        shader_reset();
-        surface_reset_target();
+        for (var _i = 0; _i < _strips; _i++)
+        {
+            var _a = _i / _strips, _b = (_i + 1) / _strips;
+            surface_set_target(canvas);
+            shader_set(_s);
+            _set("u_view", _aspect, _heading + cam_turn, -lean * 0.14, _aspect > 1.2 ? 1.75 : 1.5);
+            shader_set_uniform_f(shader_get_uniform(_s, "u_eye"), bend(_eye) + x * 0.55 + cam_side, 2.35 + 0.03 * pulse + cam_up, _eye);
+            _set("u_beat", pulse, flash, level, seconds);
+            _set("u_grid", _z0, _dz, _bar, 0);
+            shader_set_uniform_f_array(shader_get_uniform(_s, "u_band"), bands);
+            shader_set_uniform_f_array(shader_get_uniform(_s, "u_note"), u_note);
+            _set("u_car", x, _z, -lean - _heading * 0.6, 0);
+            _set("u_hit", hit.x, _z + 0.4, hit.age, hit.lane);
+            _set("u_tone", tone, 0, 0, 0);
+            gpu_set_blendenable(false);
+            draw_primitive_begin_texture(pr_trianglestrip, -1);
+            draw_vertex_texture(0, _ph * _a, 0, _a);
+            draw_vertex_texture(_pixels, _ph * _a, 1, _a);
+            draw_vertex_texture(0, _ph * _b, 0, _b);
+            draw_vertex_texture(_pixels, _ph * _b, 1, _b);
+            draw_primitive_end();
+            gpu_set_blendenable(true);
+            shader_reset();
+            surface_reset_target();
+            if (_strips > 1) surface_getpixel(canvas, 1, 1);
+        }
         return canvas;
     };
 
-    static draw = function(_name, _keys)
+    static draw = function()
     {
-        if (wide == 0) wide = global.bt_show ? 1280 : road_best_width([360, 480, 640, 800, 960, 1280], method(self, function(_p) { return draw_canvas(_p); }));
+        if (wide == 0) wide = road_best_width([360, 480, 640, 800, 960, 1280], method(self, function(_p) { return draw_canvas(_p); }));
         draw_canvas(wide);
         gpu_set_tex_filter(true);
         draw_surface_stretched(canvas, 0, 0, DEMO_W, DEMO_H);
-        gpu_set_tex_filter(true);
-        road_text(36, 22, _name, #ffffff, 1);
-        road_text(36, 54, _keys, #c9a8e8, 0.72);
-        road_text(DEMO_W - 36, 12, string_format(info.bpm, 1, 1), #ffd070, 0.8 + 0.06 * pulse, fa_right, fnt_bt_big);
-        road_text(DEMO_W - 36, 70, "beats per minute, found by GMBeat", #c9a8e8, 0.72, fa_right);
-        road_text(DEMO_W - 36, DEMO_H - 50, $"{hits} notes", #ffffff, 0.9, fa_right);
         gpu_set_tex_filter(false);
     };
     static destroy = function() { if (surface_exists(canvas)) surface_free(canvas); };
-}
-
-// ---- the film: GMBEAT_SHOW=<song>,<from>,<seconds> writes 30 pictures a second to the folder show in the save folder, silently
-function RoadFilm(_what) constructor
-{
-    var _p = string_split(_what, ",");
-    index = clamp(real(_p[0]), 0, 2);
-    from = array_length(_p) > 1 ? real(_p[1]) : 0;
-    length = array_length(_p) > 2 ? real(_p[2]) : 20;
-    player = new DemoPlayer(index, true);
-    frame = -60;                    // two seconds before it, so the car and the bands are in place
-    if (directory_exists("show")) directory_destroy("show");
-    directory_create("show");
-    static draw = function()
-    {
-        if (player.map <= 0) { if (player.error != "") game_end(); return; }
-        if (player.road == undefined) player.road = new RoadDrive(player.map);
-        var _t = max(0, from + frame / 30);
-        player.road.step(_t, 1 / 30);
-        if (frame >= 0)
-        {
-            player.road.draw(player.song.name, "every note reaches the car in the moment it sounds");
-            screen_save("show/" + string_replace_all(string_format(frame, 4, 0), " ", "0") + ".png");
-        }
-        frame++;
-        if (frame >= length * 30) game_end();
-    };
 }
